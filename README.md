@@ -102,23 +102,21 @@ caustic-crossing labels, and resolved strong-lens images.
 
 ## Installation
 
-Create a Python 3.10+ environment, then install PyTorch **before** installing
-`microcaustics`. Use the live
-[PyTorch installation selector](https://pytorch.org/get-started/locally/) to
-choose the correct command for the operating system and compute platform. In
-particular, select a CUDA build rather than the CPU build for an NVIDIA GPU.
-The exact CUDA wheel command changes between PyTorch releases.
+Use Python 3.10 or newer. **For NVIDIA GPU acceleration**, install a CUDA-enabled
+build of PyTorch first using the
+[PyTorch installation selector](https://pytorch.org/get-started/locally/).
+See [Triton acceleration](#triton-acceleration) below for platform-specific setup.
 
-Verify the PyTorch installation before continuing.
+Install the latest release from PyPI:
 
 ```bash
-python -c "import torch; print('torch', torch.__version__); print('CUDA', torch.cuda.is_available(), torch.version.cuda); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU/MPS')"
+pip install microcaustics
 ```
 
-Install the tagged release directly from GitHub after PyTorch is available.
+Alternatively, install the development version from GitHub:
 
 ```bash
-python -m pip install "microcaustics @ git+https://github.com/JFagin/microcaustics.git@v1.0.1"
+python -m pip install "microcaustics @ git+https://github.com/JFagin/microcaustics.git@main"
 ```
 
 Clone the repository when you want to run the notebooks, edit the source, or
