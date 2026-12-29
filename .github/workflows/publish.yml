@@ -1,0 +1,80 @@
+name: Publish to PyPI
+
+on:
+  release:
+    types: [published]
+  # v1.0.1 was already released before this workflow existed.
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish v1.0.1 to PyPI (otherwise only build and test)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name == 'release' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || 'v1.0.1' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Verify release and resolve README links for PyPI
+        run: |
+          python - <<'PY'
+          import os, re, subprocess, tomllib
+          from pathlib import Path
+
+          tag = os.environ["TAG"]
+          version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+          if tag != "v" + version:
+              raise SystemExit("Release tag differs from package version")
+          commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          if tag == "v1.0.1" and commit != "dd45a2ec57705838611baa41e285520c89c57d0c":
+              raise SystemExit("Unexpected v1.0.1 commit")
+          readme = Path("README.md")
+          text = readme.read_text(encoding="utf-8")
+          repo = "JFagin/microcaustics"
+          text = text.replace("](examples)", f"](https://github.com/{repo}/tree/{tag}/examples)")
+          text = text.replace("](docs/assets/", f"](https://raw.githubusercontent.com/{repo}/{tag}/docs/assets/")
+          text = re.sub(r"\]\((?=docs/|examples/)", f"](https://github.com/{repo}/blob/{tag}/", text)
+          readme.write_text(text, encoding="utf-8")
+          PY
+      - name: Build and check both distributions
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+      - name: Test installed wheel without the source directory
+        run: |
+          python -m pip install dist/*.whl pytest
+          python -m pip check
+          python -I -m pytest -q -o pythonpath= tests/test_source_setup.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: distributions
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: (github.event_name == 'release' && !github.event.release.prerelease) || inputs.publish
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
