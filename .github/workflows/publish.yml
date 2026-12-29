@@ -24,6 +24,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ env.TAG }}
+          # Only the initial manual release needs the post-tag installation guide.
+          fetch-depth: ${{ github.event_name == 'workflow_dispatch' && '0' || '1' }}
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -43,6 +45,11 @@ jobs:
               raise SystemExit("Unexpected v1.0.1 commit")
           readme = Path("README.md")
           text = readme.read_text(encoding="utf-8")
+          if tag == "v1.0.1":
+              text = subprocess.check_output(
+                  ["git", "show", "ea5b9cb33d168d2250a1716917e005e720d42b12:README.md"],
+                  encoding="utf-8",
+              )
           repo = "JFagin/microcaustics"
           text = text.replace("](examples)", f"](https://github.com/{repo}/tree/{tag}/examples)")
           text = text.replace("](docs/assets/", f"](https://raw.githubusercontent.com/{repo}/{tag}/docs/assets/")
